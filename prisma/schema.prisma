@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  GUARD
+  SUPERVISOR
+  ADMIN
+}
+
+enum PassStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum Direction {
+  IN
+  OUT
+}
+
+model StaffUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  issuedPasses     Pass[]
+  checkEvents      CheckEvent[]
+  watchlistEntries WatchlistEntry[]
+}
+
+model Gate {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  location  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checkEvents CheckEvent[]
+}
+
+model Guest {
+  id             String   @id @default(cuid())
+  fullName       String
+  phone          String?
+  email          String?
+  identityNumber String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  passes Pass[]
+}
+
+model Pass {
+  id              String     @id @default(cuid())
+  token           String     @unique
+  guestId         String
+  guest           Guest      @relation(fields: [guestId], references: [id])
+  hostName        String
+  hostContact     String?
+  purpose         String
+  validFrom       DateTime
+  validTo         DateTime
+  status          PassStatus @default(ACTIVE)
+  issuedByStaffId String
+  issuedByStaff   StaffUser  @relation(fields: [issuedByStaffId], references: [id])
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  checkEvents CheckEvent[]
+
+  @@index([status, validTo])
+}
+
+model CheckEvent {
+  id                 String    @id @default(cuid())
+  passId             String
+  pass               Pass      @relation(fields: [passId], references: [id])
+  gateId             String
+  gate               Gate      @relation(fields: [gateId], references: [id])
+  staffUserId        String
+  staffUser          StaffUser @relation(fields: [staffUserId], references: [id])
+  direction          Direction
+  isOverride         Boolean   @default(false)
+  overrideReasonCode String?
+  isDuplicateFlag    Boolean   @default(false)
+  isWatchlistAlert   Boolean   @default(false)
+  timestamp          DateTime  @default(now())
+
+  @@index([passId, timestamp])
+  @@index([staffUserId, isOverride])
+  @@index([gateId, timestamp])
+}
+
+model WatchlistEntry {
+  id              String    @id @default(cuid())
+  name            String
+  identifier      String?
+  reason          String
+  isActive        Boolean   @default(true)
+  createdByStaffId String
+  createdByStaff  StaffUser @relation(fields: [createdByStaffId], references: [id])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([name])
+}
